@@ -55,7 +55,7 @@ def _build_llm():
         from langchain_groq import ChatGroq
 
         return ChatGroq(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-20b",
             api_key=settings.groq_api_key,
             temperature=0,
         )
@@ -71,7 +71,7 @@ def run_agent(message: str) -> dict[str, Any]:
             "tool_calls": [],
         }
 
-    agent = create_react_agent(llm, ALL_TOOLS, prompt=SYSTEM_PROMPT)
+    agent = create_react_agent(llm, ALL_TOOLS, state_modifier=SYSTEM_PROMPT)
     result = agent.invoke({"messages": [HumanMessage(content=message)]})
     messages = result.get("messages", [])
     reply = messages[-1].content if messages else "No response generated."
