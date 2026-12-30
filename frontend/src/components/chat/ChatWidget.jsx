@@ -237,7 +237,8 @@ export default function ChatWidget() {
             >
               {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
-            <input
+            <textarea
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -246,8 +247,8 @@ export default function ChatWidget() {
                   handleSend(e);
                 }
               }}
-              placeholder={listening ? "Listening (60s silence timeout)..." : "Ask anything or run an action..."}
-              className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder={listening ? "Listening (60s silence timeout)..." : "Ask anything... (Shift+Enter for new line)"}
+              className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 max-h-24 overflow-y-auto"
             />
             <button
               type="submit"
