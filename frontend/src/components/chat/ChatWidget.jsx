@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Bot, Send, X } from "lucide-react";
 import { api } from "../../api/endpoints";
 
@@ -12,6 +12,13 @@ export default function ChatWidget() {
       text: "Hi! I'm your Boutique ERP AI Agent. Ask me to create/cancel orders, check low stock, or query your database.",
     },
   ]);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    if (open) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, loading, open]);
 
   async function handleSend(e) {
     e.preventDefault();
@@ -36,17 +43,17 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40">
       {!open ? (
         <button
           onClick={() => setOpen(true)}
           className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-3 rounded-full shadow-lg hover:bg-indigo-700 cursor-pointer"
         >
           <Bot className="w-5 h-5" />
-          <span className="text-sm font-medium">AI Assistant</span>
+          <span className="text-sm font-medium hidden sm:inline">AI Assistant</span>
         </button>
       ) : (
-        <div className="w-96 h-[500px] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="w-[calc(100vw-2rem)] sm:w-96 h-[70vh] max-h-[500px] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
           <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5 text-indigo-400" />
@@ -71,6 +78,7 @@ export default function ChatWidget() {
               </div>
             ))}
             {loading && <p className="text-xs text-slate-400">Thinking...</p>}
+            <div ref={bottomRef} />
           </div>
 
           <form onSubmit={handleSend} className="p-3 border-t border-slate-200 flex gap-2 bg-white">

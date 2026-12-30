@@ -33,6 +33,11 @@ export default function Products() {
     { key: "base_price", label: "Base Price", render: (r) => `₹${r.base_price}` },
     { key: "gst_rate", label: "GST %", render: (r) => `${r.gst_rate}%` },
     { key: "variants", label: "Variants", render: (r) => r.variants?.length || 0 },
+    {
+      key: "stock_qty",
+      label: "Total Stock Qty",
+      render: (r) => (r.variants || []).reduce((sum, v) => sum + (v.stock_qty || 0), 0),
+    },
   ];
 
   return (

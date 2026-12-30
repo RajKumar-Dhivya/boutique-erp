@@ -23,6 +23,11 @@ export default function Orders() {
   const columns = [
     { key: "order_no", label: "Order No" },
     { key: "channel", label: "Channel" },
+    {
+      key: "qty",
+      label: "Total Qty",
+      render: (r) => (r.items || []).reduce((sum, item) => sum + (item.qty || 0), 0),
+    },
     { key: "status", label: "Status", render: (r) => <StatusBadge status={r.status} /> },
     { key: "grand_total", label: "Total", render: (r) => `₹${r.grand_total}` },
     {
