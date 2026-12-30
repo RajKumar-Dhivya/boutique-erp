@@ -1,26 +1,108 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, Mic, MicOff, Send, X } from "lucide-react";
+import { Bot, Check, Copy, Mic, MicOff, Send, X } from "lucide-react";
 import { api } from "../../api/endpoints";
+
+function FormattedMessage({ text }) {
+  const lines = text.split("\n");
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    if (lines[i].trim().startsWith("|") && i + 1 < lines.length && lines[i + 1].includes("---")) {
+      const tableLines = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        tableLines.push(lines[i].trim());
+        i++;
+      }
+      const parseRow = (row) =>
+        row
+          .split("|")
+          .slice(1, -1)
+          .map((cell) => cell.trim());
+      const headers = parseRow(tableLines[0]);
+      const rows = tableLines.slice(2).map(parseRow);
+      blocks.push({ type: "table", headers, rows });
+    } else {
+      blocks.push({ type: "text", content: lines[i] });
+      i++;
+    }
+  }
+
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed">
+      {blocks.map((block, idx) =>
+        block.type === "table" ? (
+          <div key={idx} className="overflow-x-auto my-2 rounded-lg border border-slate-200">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  {block.headers.map((h, hi) => (
+                    <th key={hi} className="px-2.5 py-1.5 font-semibold border-b border-slate-200 whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {block.rows.map((r, ri) => (
+                  <tr key={ri}>
+                    {r.map((cell, ci) => (
+                      <td key={ci} className="px-2.5 py-1.5 whitespace-nowrap text-slate-700">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p key={idx} className="whitespace-pre-wrap">
+            {block.content}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
 
 export default function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
-  const recognitionRef = useRef(null);
+  const [copiedIdx, setCopiedIdx] = useState(null);
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Hi! I'm your Boutique ERP AI Agent. Ask me to create/cancel orders, check low stock, or query your database.",
+      text: "Hi! I'm your Boutique ERP AI Agent. Ask me to create/cancel orders, update stock, check low stock, or query your database.",
     },
   ]);
+
   const bottomRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const listeningRef = useRef(false);
+  const silenceTimerRef = useRef(null);
 
   useEffect(() => {
     if (open) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, loading, open]);
+
+  function stopMic() {
+    listeningRef.current = false;
+    setListening(false);
+    clearTimeout(silenceTimerRef.current);
+    recognitionRef.current?.stop();
+  }
+
+  function resetSilenceTimer() {
+    clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = setTimeout(() => {
+      stopMic();
+    }, 60000);
+  }
 
   function toggleMic() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -29,31 +111,50 @@ export default function ChatWidget() {
       return;
     }
 
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
+    if (listeningRef.current) {
+      stopMic();
       return;
     }
 
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
+    recognition.continuous = true;
     recognition.interimResults = true;
+
     recognition.onresult = (event) => {
+      resetSilenceTimer();
       const transcript = Array.from(event.results)
         .map((r) => r[0].transcript)
         .join("");
       setInput(transcript);
     };
-    recognition.onerror = () => setListening(false);
-    recognition.onend = () => setListening(false);
+
+    recognition.onerror = () => stopMic();
+    recognition.onend = () => {
+      if (listeningRef.current) {
+        try {
+          recognition.start();
+        } catch {
+          stopMic();
+        }
+      }
+    };
 
     recognitionRef.current = recognition;
-    recognition.start();
+    listeningRef.current = true;
     setListening(true);
+    recognition.start();
+    resetSilenceTimer();
+  }
+
+  function handleCopy(text, idx) {
+    navigator.clipboard.writeText(text);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 1500);
   }
 
   async function handleSend(e) {
-    e.preventDefault();
+    e?.preventDefault();
     if (!input.trim() || loading) return;
 
     const userMsg = input.trim();
@@ -85,7 +186,7 @@ export default function ChatWidget() {
           <span className="text-sm font-medium hidden sm:inline">AI Assistant</span>
         </button>
       ) : (
-        <div className="w-[calc(100vw-2rem)] sm:w-96 h-[70vh] max-h-[500px] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="w-[calc(100vw-2rem)] sm:w-[420px] h-[72vh] max-h-[540px] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
           <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5 text-indigo-400" />
@@ -100,13 +201,23 @@ export default function ChatWidget() {
             {messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap ${
+                className={`relative max-w-[90%] rounded-xl px-3.5 py-2.5 ${
                   m.role === "user"
-                    ? "ml-auto bg-indigo-600 text-white"
-                    : "bg-white border border-slate-200 text-slate-800"
+                    ? "ml-auto bg-indigo-600 text-white text-sm whitespace-pre-wrap"
+                    : "bg-white border border-slate-200 text-slate-800 pr-8"
                 }`}
               >
-                {m.text}
+                {m.role === "assistant" && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(m.text, idx)}
+                    title="Copy reply"
+                    className="absolute top-2 right-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {copiedIdx === idx ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+                {m.role === "assistant" ? <FormattedMessage text={m.text} /> : m.text}
               </div>
             ))}
             {loading && <p className="text-xs text-slate-400">Thinking...</p>}
@@ -117,7 +228,7 @@ export default function ChatWidget() {
             <button
               type="button"
               onClick={toggleMic}
-              title={listening ? "Stop listening" : "Speak"}
+              title={listening ? "Stop listening (auto-stops after 60s silence)" : "Speak"}
               className={`px-2.5 py-2 rounded-lg border transition cursor-pointer ${
                 listening
                   ? "bg-rose-600 text-white border-rose-600 animate-pulse"
@@ -129,7 +240,13 @@ export default function ChatWidget() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={listening ? "Listening..." : "Ask anything or run an action..."}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend(e);
+                }
+              }}
+              placeholder={listening ? "Listening (60s silence timeout)..." : "Ask anything or run an action..."}
               className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             <button

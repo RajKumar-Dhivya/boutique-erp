@@ -77,3 +77,30 @@ def create_product_tool(
             ),
         )
         return json.dumps({"id": str(product.id), "sku_code": product.sku_code, "title": product.title})
+
+
+@tool
+def update_variant_stock_tool(variant_id: str, new_stock_qty: int) -> str:
+    """Set a product variant's stock_qty to a specific value and record the change in stock_ledger."""
+    with SessionLocal() as db:
+        from app.models.products import ProductVariant
+
+        variant = db.get(ProductVariant, uuid.UUID(variant_id))
+        if not variant:
+            return json.dumps({"error": f"Variant {variant_id} not found"})
+
+        delta = new_stock_qty - variant.stock_qty
+        if delta == 0:
+            return json.dumps({"variant_id": variant_id, "stock_qty": variant.stock_qty, "changed": False})
+
+        updated = stock_service.adjust_stock(
+            db=db,
+            variant_id=variant.id,
+            qty_delta=delta,
+            txn_type="agent_stock_update",
+            ref_table="product_variants",
+            ref_id=variant.id,
+        )
+        db.commit()
+        db.refresh(updated)
+        return json.dumps({"variant_id": str(updated.id), "stock_qty": updated.stock_qty, "changed": True})

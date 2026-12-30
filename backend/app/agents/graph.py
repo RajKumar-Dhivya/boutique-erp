@@ -9,6 +9,7 @@ from app.agents.tools.inventory_tools import (
     create_product_tool,
     list_products_tool,
     low_stock_alerts_tool,
+    update_variant_stock_tool,
 )
 from app.agents.tools.order_tools import (
     cancel_order_tool,
@@ -31,6 +32,7 @@ ALL_TOOLS = [
     list_products_tool,
     low_stock_alerts_tool,
     create_product_tool,
+    update_variant_stock_tool,
     list_suppliers_tool,
     create_supplier_tool,
     create_purchase_order_tool,
