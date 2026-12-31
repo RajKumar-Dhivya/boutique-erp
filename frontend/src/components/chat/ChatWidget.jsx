@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, Check, Copy, Mic, MicOff, Send, X } from "lucide-react";
+import { Bot, Check, Copy, Mic, MicOff, Send, Volume2, VolumeX, X } from "lucide-react";
 import { api } from "../../api/endpoints";
 
 function FormattedMessage({ text }) {
@@ -71,6 +71,8 @@ export default function ChatWidget() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [voiceReply, setVoiceReply] = useState(false);
+  const [voiceLang, setVoiceLang] = useState("en-IN");
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [messages, setMessages] = useState([
     {
@@ -117,7 +119,7 @@ export default function ChatWidget() {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
+    recognition.lang = voiceLang;
     recognition.continuous = true;
     recognition.interimResults = true;
 
@@ -147,6 +149,21 @@ export default function ChatWidget() {
     resetSilenceTimer();
   }
 
+  function speakText(text) {
+    if (!voiceReply || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const clean = text
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("|"))
+      .join(" ")
+      .replace(/[*_`#]/g, "")
+      .trim();
+    if (!clean) return;
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = voiceLang;
+    window.speechSynthesis.speak(utterance);
+  }
+
   function handleCopy(text, idx) {
     navigator.clipboard.writeText(text);
     setCopiedIdx(idx);
@@ -165,6 +182,7 @@ export default function ChatWidget() {
     try {
       const res = await api.chatWithAgent(userMsg);
       setMessages((prev) => [...prev, { role: "assistant", text: res.reply }]);
+      speakText(res.reply);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -192,9 +210,33 @@ export default function ChatWidget() {
               <Bot className="w-5 h-5 text-indigo-400" />
               <span className="font-semibold text-sm">Boutique AI Agent</span>
             </div>
-            <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-2">
+              <select
+                value={voiceLang}
+                onChange={(e) => setVoiceLang(e.target.value)}
+                title="Voice Language"
+                className="bg-slate-800 text-slate-200 text-xs rounded px-1.5 py-1 border border-slate-700 cursor-pointer"
+              >
+                <option value="en-IN">EN</option>
+                <option value="ta-IN">தமிழ்</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  if (voiceReply) window.speechSynthesis?.cancel();
+                  setVoiceReply((v) => !v);
+                }}
+                title={voiceReply ? "Mute voice reply" : "Enable voice reply"}
+                className={`p-1 rounded cursor-pointer ${
+                  voiceReply ? "text-emerald-400" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {voiceReply ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+              <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50">
